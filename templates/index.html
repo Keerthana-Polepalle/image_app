@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOSSFIQA - AI Image Quality Checker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h1 id="logo">LOSSFIQA</h1>
+        <p class="subtitle">AI Image Quality Checker</p>
+
+        <!-- Webcam Capture -->
+        <h3>Capture Photo</h3>
+        <video id="webcam" autoplay playsinline width="320" height="240" style="display:none;"></video>
+        <button id="startWebcamBtn">Start Webcam</button>
+        <button id="captureBtn" style="display:none;">Capture Photo</button>
+
+        <hr>
+
+        <!-- File Upload -->
+        <h3>Upload Image</h3>
+        <input type="file" id="imageInput" accept="image/*">
+        <button id="checkBtn">Check Quality</button>
+
+        <div id="previewContainer">
+            <img id="preview" src="" alt="Your Image">
+        </div>
+
+        <p id="result"></p>
+    </div>
+</div>
+
+<script>
+const video = document.getElementById("webcam");
+const startBtn = document.getElementById("startWebcamBtn");
+const captureBtn = document.getElementById("captureBtn");
+const input = document.getElementById("imageInput");
+const preview = document.getElementById("preview");
+
+let stream;
+
+// Webcam capture
+startBtn.addEventListener("click", () => {
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(s => {
+            stream = s;
+            video.srcObject = stream;
+            video.style.display = "block";
+            captureBtn.style.display = "inline-block";
+        })
+        .catch(err => alert("Cannot access webcam: " + err));
+});
+
+captureBtn.addEventListener("click", () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+
+    // Stop webcam after capture
+    stream.getTracks().forEach(track => track.stop());
+    video.style.display = "none";
+    captureBtn.style.display = "none";
+
+    canvas.toBlob(blob => {
+        sendImage(blob, "webcam.png");
+    });
+});
+
+// File upload
+document.getElementById("checkBtn").addEventListener("click", (event) => {
+    event.preventDefault();
+    if (!input.files[0]) { alert("Please select an image!"); return; }
+    sendImage(input.files[0], input.files[0].name);
+});
+
+// Send image to Flask
+function sendImage(file, filename) {
+    const formData = new FormData();
+    formData.append("image", file, filename);
+
+    fetch("/upload", { method: "POST", body: formData })
+        .then(response => response.json())
+        .then(data => {
+            if (data.quality !== undefined) {
+                document.getElementById("result").innerText =
+                    "Image Quality Score: " + data.quality;
+                preview.src = URL.createObjectURL(file);
+                preview.style.display = "block";
+            } else {
+                document.getElementById("result").innerText = "Error: " + data.error;
+            }
+        })
+        .catch(error => console.error("Error:", error));
+}
+</script>
+</body>
+</html>
